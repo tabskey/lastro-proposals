@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore;
+
+using Proposals.Api.Infrastructure;
 using Proposals.Api.Infrastructure.Bureau;
 
 using Serilog;
@@ -9,7 +12,10 @@ builder.Host.UseSerilog((ctx, config) => config
     .ReadFrom.Configuration(ctx.Configuration)
     .WriteTo.Console(new RenderedCompactJsonFormatter()));
 
-builder.Services.AddHealthChecks();
+builder.Services.AddDbContext<ProposalsDbContext>(o =>
+    o.UseSqlServer(builder.Configuration.GetConnectionString("Proposals")));
+
+builder.Services.AddHealthChecks().AddDbContextCheck<ProposalsDbContext>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddBureau(builder.Configuration);
 

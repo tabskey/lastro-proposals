@@ -21,6 +21,17 @@ Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
 - `Bureau__Provider`: provedor de score. Por enquanto só `Fake` (sem diferenciar maiúsculas); qualquer outro valor faz a aplicação falhar na inicialização.
 - `Bureau__DemoScores__<cpf>`: score fixo para um CPF de demonstração (ex.: `Bureau__DemoScores__00000008095=80`).
 
+- `ConnectionStrings__Proposals`: connection string do SQL Server (obrigatória em produção). Em desenvolvimento vem de `appsettings.Development.json` (`Server=localhost,1433;Database=proposals;...`).
+
+### Banco de dados
+
+A aplicação não aplica migrations na inicialização. Com o SQL Server de pé (`docker compose up -d sqlserver` no repo `lastro`):
+
+```bash
+dotnet tool restore
+dotnet ef database update -p src/Proposals.Api
+```
+
 ### CPFs de demonstração
 
 São valores de teste com dígitos verificadores válidos; o score está embutido no número.
