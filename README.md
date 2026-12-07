@@ -38,6 +38,15 @@ dotnet ef database update -p src/Proposals.Api
 - Evento `ClienteCadastrado` duplicado: é ignorado. Três barreiras: a checagem de proposta existente, o inbox do MassTransit e o índice único em `Proposals.CustomerId`.
 - Falha antes do commit: nada é publicado. A proposta e o `PropostaGerada` são gravados na mesma transação (outbox), então o evento só sai se a proposta foi salva.
 
+- Falha transitória (bureau fora do ar, timeout, banco indisponível): 3 retentativas em memória, com intervalos (1s, 5s, 15s). Se todas falharem, a mensagem é reentregue pelo broker (redelivery com atraso) após 1min, 5min e 15min, cada uma com mais 3 retentativas.
+- Esgotadas as reentregas, a mensagem vai para a fila `ClienteCadastrado_error` de onde pode ser reprocessada manualmente: inspecione a mensagem na UI do RabbitMQ (Queues → `ClienteCadastrado_error` → Get messages) e republique o payload no exchange `Lastro.Contracts:ClienteCadastrado`. Mover mensagens pela UI exige os plugins shovel, que são um próximo passo no repo `lastro`.
+- Erro permanente (dado inválido, `ArgumentException`): vai direto para `_error`, sem retentativa.
+- Na demo, observe o log de cada falha: `ClienteCadastrado for customer <id> failed on attempt N/4, redelivery R/3: <ErrorType>` (N sobe de 1 a 4 em cada rodada e R sobe a cada redelivery). Erros permanentes logam uma única vez `rejected permanently`.
+- A ordem retry fora do outbox na definição do consumidor é coberta pela verificação com serviços reais, não por testes unitários.
+- Kill Switch: se 15% de pelo menos 10 mensagens falharem, o consumo é pausado e retomado após 1 min.
+- Idempotência vale em toda retentativa: cada tentativa roda em sua própria transação (outbox, fora dela fica o retry) e o inbox cobre as reentregas.
+- Ajustes por variáveis de ambiente (seção `Resilience`): `Resilience__RetryIntervals__0`, `__1`, ... e `Resilience__RedeliveryIntervals__0`, ... (TimeSpan, ex.: `00:00:05`; informe todos os índices desejados), `Resilience__KillSwitchActivationThreshold`, `Resilience__KillSwitchTripThreshold`, `Resilience__KillSwitchRestartTimeout`.
+
 ### CPFs de demonstração
 
 São valores de teste com dígitos verificadores válidos; o score está embutido no número.

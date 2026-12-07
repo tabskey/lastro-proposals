@@ -29,13 +29,12 @@ var rabbitPassword = builder.Configuration["RabbitMq:Password"]
 
 builder.Services.AddMassTransit(x =>
 {
-    x.AddConsumer<ClienteCadastradoConsumer>();
+    x.AddConsumer<ClienteCadastradoConsumer, ClienteCadastradoConsumerDefinition>();
+    x.AddDelayedMessageScheduler();
     x.AddEntityFrameworkOutbox<ProposalsDbContext>(o =>
     {
         o.UseSqlServer();
     });
-    // Inbox + outbox on the consumer: a redelivered event is skipped and publishes commit with the proposal.
-    x.AddConfigureEndpointsCallback((ctx, _, cfg) => cfg.UseEntityFrameworkOutbox<ProposalsDbContext>(ctx));
     x.UsingRabbitMq((ctx, cfg) =>
     {
         cfg.Host(rabbitHost, "/", h =>
@@ -43,10 +42,12 @@ builder.Services.AddMassTransit(x =>
             h.Username(rabbitUser);
             h.Password(rabbitPassword);
         });
+        cfg.UseDelayedMessageScheduler();
         cfg.ConfigureEndpoints(ctx);
     });
 });
 
+builder.Services.Configure<ConsumerResilienceOptions>(builder.Configuration.GetSection(ConsumerResilienceOptions.Section));
 builder.Services.AddScoped<IProposalRepository, ProposalRepository>();
 builder.Services.AddHealthChecks().AddDbContextCheck<ProposalsDbContext>();
 builder.Services.AddSingleton(TimeProvider.System);
