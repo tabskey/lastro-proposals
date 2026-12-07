@@ -27,3 +27,13 @@ Para reproduzir o gate localmente:
 ```bash
 dotnet test /p:CollectCoverage=true
 ```
+
+## Score (fórmula do bureau fake)
+
+```
+score = min(rendaScore + idadeScore, 1000)
+rendaScore = floor(clamp(renda / 20, 0, 700))
+idadeScore = 18–24 → 50 | 25–34 → 150 | 35–59 → 300 | 60+ → 200
+```
+
+A divisão da renda é truncada (truncamento conservador): renda 4019 com 40 anos → 500 (1 cartão); 4020 → 501 (2 cartões). Idade menor que 18 é rejeitada.
