@@ -16,7 +16,20 @@ Requer o .NET 10 SDK.
 
 ## Variáveis de ambiente
 
-Nenhuma além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`).
+Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
+
+- `Bureau__Provider`: provedor de score. Por enquanto só `Fake` (sem diferenciar maiúsculas); qualquer outro valor faz a aplicação falhar na inicialização.
+- `Bureau__DemoScores__<cpf>`: score fixo para um CPF de demonstração (ex.: `Bureau__DemoScores__00000008095=80`).
+
+### CPFs de demonstração
+
+São valores de teste com dígitos verificadores válidos; o score está embutido no número.
+
+| CPF | Score | Resultado esperado |
+| --- | --- | --- |
+| 00000008095 | 80 | negado |
+| 00000035068 | 350 | 1 cartão de R$ 1.000 |
+| 00000082066 | 820 | 2 cartões de R$ 5.000 |
 
 ## CI
 

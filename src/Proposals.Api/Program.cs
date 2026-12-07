@@ -1,3 +1,5 @@
+using Proposals.Api.Infrastructure.Bureau;
+
 using Serilog;
 using Serilog.Formatting.Compact;
 
@@ -8,6 +10,8 @@ builder.Host.UseSerilog((ctx, config) => config
     .WriteTo.Console(new RenderedCompactJsonFormatter()));
 
 builder.Services.AddHealthChecks();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddBureau(builder.Configuration);
 
 var app = builder.Build();
 
