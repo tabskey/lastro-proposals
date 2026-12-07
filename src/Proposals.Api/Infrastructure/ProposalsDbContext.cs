@@ -1,3 +1,5 @@
+using MassTransit;
+
 using Microsoft.EntityFrameworkCore;
 
 using Proposals.Api.Domain;
@@ -8,6 +10,11 @@ public class ProposalsDbContext(DbContextOptions<ProposalsDbContext> options) : 
 {
     public DbSet<Proposal> Proposals => Set<Proposal>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfiguration(new ProposalConfiguration());
+        modelBuilder.AddInboxStateEntity();
+        modelBuilder.AddOutboxMessageEntity();
+        modelBuilder.AddOutboxStateEntity();
+    }
 }

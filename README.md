@@ -2,7 +2,7 @@
 
 Serviço de propostas do Lastro: consome `ClienteCadastrado`, consulta o score no bureau (fake), aplica a política de crédito e publica `PropostaGerada`. Faz parte do projeto [lastro](https://github.com/tabskey/lastro), onde estão a visão geral, a `ARCHITECTURE.md` e o `ROADMAP.md`.
 
-Estado atual: esqueleto .NET 10 (Minimal API) com Serilog em JSON e `/health`.
+Estado atual: .NET 10 (Minimal API) com Serilog em JSON, `/health` e o consumidor de `ClienteCadastrado` (RabbitMQ + outbox/inbox no SQL Server).
 
 ## Como rodar
 
@@ -21,6 +21,7 @@ Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
 - `Bureau__Provider`: provedor de score. Por enquanto só `Fake` (sem diferenciar maiúsculas); qualquer outro valor faz a aplicação falhar na inicialização.
 - `Bureau__DemoScores__<cpf>`: score fixo para um CPF de demonstração (ex.: `Bureau__DemoScores__00000008095=80`).
 
+- `RabbitMq__Host`, `RabbitMq__Username`, `RabbitMq__Password`: broker RabbitMQ (obrigatórias; a aplicação falha na inicialização se faltar alguma). Em desenvolvimento vêm de `appsettings.Development.json`.
 - `ConnectionStrings__Proposals`: connection string do SQL Server (obrigatória em produção). Em desenvolvimento vem de `appsettings.Development.json` (`Server=localhost,1433;Database=proposals;...`).
 
 ### Banco de dados
@@ -31,6 +32,11 @@ A aplicação não aplica migrations na inicialização. Com o SQL Server de pé
 dotnet tool restore
 dotnet ef database update -p src/Proposals.Api
 ```
+
+### O que acontece em falhas
+
+- Evento `ClienteCadastrado` duplicado: é ignorado. Três barreiras: a checagem de proposta existente, o inbox do MassTransit e o índice único em `Proposals.CustomerId`.
+- Falha antes do commit: nada é publicado. A proposta e o `PropostaGerada` são gravados na mesma transação (outbox), então o evento só sai se a proposta foi salva.
 
 ### CPFs de demonstração
 
