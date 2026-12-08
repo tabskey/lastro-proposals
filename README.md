@@ -14,6 +14,8 @@ dotnet test
 
 Requer o .NET 10 SDK.
 
+A API precisa da chave pública de desenvolvimento em `lastro/secrets/jwt-public.pem`, gerada por `lastro/scripts/dev-keys.sh` (script na branch `feat/phase-2-auth` do `lastro`).
+
 ## Variáveis de ambiente
 
 Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
@@ -22,6 +24,7 @@ Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
 - `Bureau__DemoScores__<cpf>`: score fixo para um CPF de demonstração (ex.: `Bureau__DemoScores__00000008095=80`). Os 3 CPFs da demo já vêm no `appsettings.json`.
 - `RabbitMq__Host`, `RabbitMq__Username`, `RabbitMq__Password`: broker RabbitMQ (obrigatórias; a aplicação falha na inicialização se faltar alguma). Em desenvolvimento vêm de `appsettings.Development.json`.
 - `ConnectionStrings__Proposals`: connection string do SQL Server (obrigatória em produção). Em desenvolvimento vem de `appsettings.Development.json` (`Server=localhost,1433;Database=proposals;...`).
+- `Jwt__PublicKeyPath`: caminho do PEM da chave pública que valida os tokens (veja "Validação de JWT").
 
 ### Banco de dados
 
@@ -58,7 +61,7 @@ São valores de teste com dígitos verificadores válidos. O score fixo de cada 
 
 ## Consultar proposta
 
-`GET /api/v1/propostas/{clienteId}` (aberto, sem JWT nesta entrega).
+`GET /api/v1/propostas/{clienteId}` exige `Authorization: Bearer <token do login do lastro-customers>`.
 
 200:
 
@@ -73,9 +76,15 @@ São valores de teste com dígitos verificadores válidos. O score fixo de cada 
 }
 ```
 
-404 enquanto a proposta ainda não existe (o cadastro é processado de forma assíncrona; tente de novo em instantes) ou se o `clienteId` não for um Guid.
+401 sem token, com token inválido ou expirado.
 
-O score **não** é exposto de propósito: o endpoint é aberto e o score é dado de crédito (LGPD). A checagem de dono (JWT + `sub`) é o próximo passo.
+404 se o `sub` do token não for o `clienteId` (mesma resposta de "sem proposta", sem corpo, para não revelar quem existe), enquanto a proposta ainda não existe (o cadastro é processado de forma assíncrona; tente de novo em instantes) ou se o `clienteId` não for um Guid.
+
+O score **não** é exposto de propósito: o score é dado de crédito (LGPD).
+
+## Validação de JWT
+
+A API valida o JWT RS256 emitido pelo `lastro-customers` (issuer `lastro-customers`, audience `lastro`) com a **chave pública**. Variável de ambiente `Jwt__PublicKeyPath`: caminho de um PEM só com a chave pública (nunca a privada; a API recusa um PEM privado). É obrigatória: sem ela a API não sobe. Em desenvolvimento, `lastro/scripts/dev-keys.sh` gera o par em `lastro/secrets/` (ignorado pelo git).
 
 ## Docker
 
@@ -99,7 +108,6 @@ O alvo `migrator` gera um bundle de migrations do EF Core (`docker build --targe
 
 - Modo caos do bureau (falha e latência aleatórias, configuráveis) para demonstrar a resiliência (T-304).
 - Bureau real via HTTP, com timeout e circuit breaker (Polly) no `HttpClient`.
-- `GET /api/v1/propostas/{clienteId}` com JWT e checagem de dono.
 
 ## CI
 
