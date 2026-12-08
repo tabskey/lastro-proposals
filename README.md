@@ -2,7 +2,7 @@
 
 Serviço de propostas do Lastro: consome `ClienteCadastrado`, consulta o score no bureau (fake), aplica a política de crédito e publica `PropostaGerada`. Faz parte do projeto [lastro](https://github.com/tabskey/lastro), onde estão a visão geral, a `ARCHITECTURE.md` e o `ROADMAP.md`.
 
-Estado atual: .NET 10 (Minimal API) com Serilog em JSON, `/health` e o consumidor de `ClienteCadastrado` (RabbitMQ + outbox/inbox no SQL Server).
+Estado atual: .NET 10 (Minimal API) com Serilog em JSON, `/health`, o consumidor de `ClienteCadastrado` (RabbitMQ + outbox/inbox no SQL Server), a consulta de proposta por cliente e o Dockerfile com migrator.
 
 ## Como rodar
 
@@ -19,8 +19,7 @@ Requer o .NET 10 SDK.
 Além das padrão do ASP.NET Core (`ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`):
 
 - `Bureau__Provider`: provedor de score. Por enquanto só `Fake` (sem diferenciar maiúsculas); qualquer outro valor faz a aplicação falhar na inicialização.
-- `Bureau__DemoScores__<cpf>`: score fixo para um CPF de demonstração (ex.: `Bureau__DemoScores__00000008095=80`).
-
+- `Bureau__DemoScores__<cpf>`: score fixo para um CPF de demonstração (ex.: `Bureau__DemoScores__00000008095=80`). Os 3 CPFs da demo já vêm no `appsettings.json`.
 - `RabbitMq__Host`, `RabbitMq__Username`, `RabbitMq__Password`: broker RabbitMQ (obrigatórias; a aplicação falha na inicialização se faltar alguma). Em desenvolvimento vêm de `appsettings.Development.json`.
 - `ConnectionStrings__Proposals`: connection string do SQL Server (obrigatória em produção). Em desenvolvimento vem de `appsettings.Development.json` (`Server=localhost,1433;Database=proposals;...`).
 
@@ -39,7 +38,7 @@ dotnet ef database update -p src/Proposals.Api
 - Falha antes do commit: nada é publicado. A proposta e o `PropostaGerada` são gravados na mesma transação (outbox), então o evento só sai se a proposta foi salva.
 
 - Falha transitória (bureau fora do ar, timeout, banco indisponível): 3 retentativas em memória, com intervalos (1s, 5s, 15s). Se todas falharem, a mensagem é reentregue pelo broker (redelivery com atraso) após 1min, 5min e 15min, cada uma com mais 3 retentativas.
-- Esgotadas as reentregas, a mensagem vai para a fila `ClienteCadastrado_error` de onde pode ser reprocessada manualmente: inspecione a mensagem na UI do RabbitMQ (Queues → `ClienteCadastrado_error` → Get messages) e republique o payload no exchange `Lastro.Contracts:ClienteCadastrado`. Mover mensagens pela UI exige os plugins shovel, que são um próximo passo no repo `lastro`.
+- Esgotadas as reentregas, a mensagem vai para a fila `ClienteCadastrado_error` de onde pode ser reprocessada pela UI do RabbitMQ: Queues → `ClienteCadastrado_error` → **Move messages** para a fila `ClienteCadastrado` (os plugins shovel vêm na imagem do RabbitMQ do repo `lastro`). Reprocessar é seguro: as mesmas barreiras de duplicidade valem.
 - Erro permanente (dado inválido, `ArgumentException`): vai direto para `_error`, sem retentativa.
 - Na demo, observe o log de cada falha: `ClienteCadastrado for customer <id> failed on attempt N/4, redelivery R/3: <ErrorType>` (N sobe de 1 a 4 em cada rodada e R sobe a cada redelivery). Erros permanentes logam uma única vez `rejected permanently`.
 - A ordem retry fora do outbox na definição do consumidor é coberta pela verificação com serviços reais, não por testes unitários.
@@ -49,7 +48,7 @@ dotnet ef database update -p src/Proposals.Api
 
 ### CPFs de demonstração
 
-São valores de teste com dígitos verificadores válidos; o score está embutido no número.
+São valores de teste com dígitos verificadores válidos. O score fixo de cada um vem de `Bureau:DemoScores` (`appsettings.json`); os outros CPFs usam a fórmula (veja "Score").
 
 | CPF | Score | Resultado esperado |
 | --- | --- | --- |
@@ -77,6 +76,30 @@ São valores de teste com dígitos verificadores válidos; o score está embutid
 404 enquanto a proposta ainda não existe (o cadastro é processado de forma assíncrona; tente de novo em instantes) ou se o `clienteId` não for um Guid.
 
 O score **não** é exposto de propósito: o endpoint é aberto e o score é dado de crédito (LGPD). A checagem de dono (JWT + `sub`) é o próximo passo.
+
+## Docker
+
+`Dockerfile` multi-stage (`dotnet/sdk:10.0` para `dotnet/aspnet:10.0`), roda como usuário não-root e escuta em `8080`. A imagem não leva `appsettings.Development.json` nem segredos: toda a configuração entra por variáveis de ambiente.
+
+```bash
+docker build -t lastro-proposals .
+```
+
+O alvo `migrator` gera um bundle de migrations do EF Core (`docker build --target migrator -t lastro-proposals-migrator .`). Ele aplica só as migrations pendentes na connection string `ConnectionStrings__Proposals` e termina. O compose do repo `lastro` o roda como job de execução única antes da API.
+
+## Decisões técnicas
+
+- **Porta e adapter só no bureau:** `IScoreProvider` isola a única dependência externa real. Hoje o adapter é o `FakeBureauScoreProvider`; um bureau HTTP entraria como outro adapter, sem mexer na política.
+- **Política de crédito como tabela pura** (`CreditPolicy`), testável sem infraestrutura.
+- **Outbox + inbox (EF Core):** a proposta e o `PropostaGerada` saem juntos ou não saem, e uma reentrega não gera segunda proposta.
+- **Retry fora do outbox:** cada tentativa roda numa transação nova, então nenhuma tentativa deixa estado pela metade.
+- **Score não exposto** na API (dado de crédito, LGPD); os logs levam ids, nunca CPF.
+
+## Próximos passos
+
+- Modo caos do bureau (falha e latência aleatórias, configuráveis) para demonstrar a resiliência (T-304).
+- Bureau real via HTTP, com timeout e circuit breaker (Polly) no `HttpClient`.
+- `GET /api/v1/propostas/{clienteId}` com JWT e checagem de dono.
 
 ## CI
 
