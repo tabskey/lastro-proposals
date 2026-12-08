@@ -6,4 +6,6 @@ public interface IProposalRepository
 
     /// <summary>Saves the proposal; returns false when the customer already has one (unique index).</summary>
     Task<bool> AddAsync(Proposal proposal, CancellationToken ct);
+
+    Task<Proposal?> GetByCustomerIdAsync(Guid customerId, CancellationToken ct);
 }

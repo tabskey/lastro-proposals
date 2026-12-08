@@ -13,6 +13,9 @@ public class ProposalRepository(ProposalsDbContext db) : IProposalRepository
     public Task<bool> ExistsForCustomerAsync(Guid customerId, CancellationToken ct) =>
         db.Proposals.AnyAsync(p => p.CustomerId == customerId, ct);
 
+    public Task<Proposal?> GetByCustomerIdAsync(Guid customerId, CancellationToken ct) =>
+        db.Proposals.AsNoTracking().FirstOrDefaultAsync(p => p.CustomerId == customerId, ct);
+
     public async Task<bool> AddAsync(Proposal proposal, CancellationToken ct)
     {
         db.Proposals.Add(proposal);

@@ -57,6 +57,27 @@ São valores de teste com dígitos verificadores válidos; o score está embutid
 | 00000035068 | 350 | 1 cartão de R$ 1.000 |
 | 00000082066 | 820 | 2 cartões de R$ 5.000 |
 
+## Consultar proposta
+
+`GET /api/v1/propostas/{clienteId}` (aberto, sem JWT nesta entrega).
+
+200:
+
+```json
+{
+  "proposalId": "019...",
+  "customerId": "3f2b...",
+  "status": "Approved",
+  "maxCards": 2,
+  "limitPerCard": 5000,
+  "createdAt": "2026-06-15T12:00:00+00:00"
+}
+```
+
+404 enquanto a proposta ainda não existe (o cadastro é processado de forma assíncrona; tente de novo em instantes) ou se o `clienteId` não for um Guid.
+
+O score **não** é exposto de propósito: o endpoint é aberto e o score é dado de crédito (LGPD). A checagem de dono (JWT + `sub`) é o próximo passo.
+
 ## CI
 
 O GitHub Actions (`.github/workflows/ci.yml`) roda em push na `main` e em PRs: `dotnet format --verify-no-changes`, `dotnet build -warnaserror` e `dotnet test` com coverlet. Falha se a cobertura de linhas ficar abaixo de 80% (todo o código conta, exceto Infrastructure e Program.cs).

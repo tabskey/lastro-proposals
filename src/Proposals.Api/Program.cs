@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 using Proposals.Api.Domain;
 using Proposals.Api.Features.GenerateProposal;
+using Proposals.Api.Features.GetProposalByCustomer;
 
 using Proposals.Api.Infrastructure;
 using Proposals.Api.Infrastructure.Bureau;
@@ -49,12 +50,17 @@ builder.Services.AddMassTransit(x =>
 
 builder.Services.Configure<ConsumerResilienceOptions>(builder.Configuration.GetSection(ConsumerResilienceOptions.Section));
 builder.Services.AddScoped<IProposalRepository, ProposalRepository>();
+builder.Services.AddScoped<GetProposalByCustomerHandler>();
+builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks().AddDbContextCheck<ProposalsDbContext>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddBureau(builder.Configuration);
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
+
 app.MapHealthChecks("/health");
+app.MapGetProposalByCustomer();
 
 app.Run();
