@@ -1,3 +1,5 @@
+using Proposals.Api.Infrastructure.Security;
+
 namespace Proposals.Api.Features.GetProposalByCustomer;
 
 public static class GetProposalByCustomerEndpoint
@@ -9,6 +11,8 @@ public static class GetProposalByCustomerEndpoint
                     handler.HandleAsync(clienteId, ct))
             .WithName("GetProposalByCustomer")
             .Produces<ProposalResponse>(StatusCodes.Status200OK)
+            .RequireOwner("clienteId")
+            .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound);
         return app;
     }
