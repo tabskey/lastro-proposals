@@ -4,7 +4,7 @@ using Proposals.Api.Domain;
 
 namespace Proposals.Api.Infrastructure.Bureau;
 
-public sealed class FakeBureauScoreProvider(IOptions<BureauOptions> options, TimeProvider timeProvider) : IScoreProvider
+public sealed class FakeBureauScoreProvider(IOptions<BureauOptions> options) : IScoreProvider
 {
     public Task<int> GetScoreAsync(ScoreRequest request, CancellationToken ct)
     {
@@ -13,7 +13,7 @@ public sealed class FakeBureauScoreProvider(IOptions<BureauOptions> options, Tim
             : IncomeAgeScore.Calculate(
                 request.MonthlyIncome,
                 request.BirthDate,
-                DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime));
+                request.ReferenceDate);
         return Task.FromResult(score);
     }
 }

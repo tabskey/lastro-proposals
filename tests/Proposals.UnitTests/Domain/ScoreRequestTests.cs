@@ -8,7 +8,7 @@ public class ScoreRequestTests
     public void ToString_WithCpf_ShowsOnlyMaskedCpf()
     {
         // Arrange
-        var request = new ScoreRequest("52998224725", new DateOnly(1990, 3, 15), 7345.67m);
+        var request = new ScoreRequest("52998224725", new DateOnly(1990, 3, 15), 7345.67m, new DateOnly(2026, 3, 10));
 
         // Act
         var text = request.ToString();
