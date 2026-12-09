@@ -127,4 +127,4 @@ rendaScore = floor(clamp(renda / 20, 0, 700))
 idadeScore = 18–24 → 50 | 25–34 → 150 | 35–59 → 300 | 60+ → 200
 ```
 
-A divisão da renda é truncada (truncamento conservador): renda 4019 com 40 anos → 500 (1 cartão); 4020 → 501 (2 cartões). Idade menor que 18 é rejeitada.
+A divisão da renda é truncada (truncamento conservador): renda 4019 com 40 anos → 500 (1 cartão); 4020 → 501 (2 cartões). Idade menor que 18 é rejeitada. A idade é calculada na data UTC de `ClienteCadastrado.OccurredAt`, não na hora do consumo: reprocessar a mesma mensagem dias depois dá o mesmo score.

@@ -195,4 +195,67 @@ public class ClienteCadastradoConsumerTests
             await Task.Delay(100);
         return consumer.Consumed.Select<ClienteCadastrado>().Count();
     }
+
+    [Theory]
+    [InlineData("2026-03-10T01:30:00-03:00", "2026-03-10")]
+    [InlineData("2026-03-09T23:30:00-03:00", "2026-03-10")]
+    [InlineData("2026-03-10T23:30:00+09:00", "2026-03-10")]
+    [InlineData("2026-03-10T00:30:00+09:00", "2026-03-09")]
+    public async Task Consume_OccurredAt_UsesUtcDateAsScoreReferenceDate(string occurredAt, string expectedDate)
+    {
+        // Arrange
+        _scoreProvider.GetScoreAsync(Arg.Any<ScoreRequest>(), Arg.Any<CancellationToken>()).Returns(600);
+        var message = Event() with { OccurredAt = DateTimeOffset.Parse(occurredAt) };
+        await using var provider = Build();
+        var harness = provider.GetRequiredService<ITestHarness>();
+        await harness.Start();
+        try
+        {
+            // Act
+            await harness.Bus.Publish(message);
+
+            // Assert
+            Assert.True(await harness.Published.Any<PropostaGerada>());
+            await _scoreProvider.Received(1).GetScoreAsync(
+                Arg.Is<ScoreRequest>(r => r.ReferenceDate == DateOnly.Parse(expectedDate)),
+                Arg.Any<CancellationToken>());
+        }
+        finally
+        {
+            await harness.Stop();
+        }
+    }
+
+    [Fact]
+    public async Task Consume_SameOccurredAtAfterClockAdvances_BuildsSameScoreRequest()
+    {
+        // Arrange
+        var requests = new List<ScoreRequest>();
+        _scoreProvider.GetScoreAsync(Arg.Do<ScoreRequest>(requests.Add), Arg.Any<CancellationToken>()).Returns(600);
+        var occurredAt = new DateTimeOffset(2026, 3, 9, 23, 30, 0, TimeSpan.FromHours(-3));
+        var first = Event() with { OccurredAt = occurredAt };
+        // New CustomerId only so the idempotency barriers let the second message through.
+        var second = first with { CustomerId = Guid.NewGuid() };
+        await using var provider = Build();
+        var harness = provider.GetRequiredService<ITestHarness>();
+        await harness.Start();
+        try
+        {
+            // Act
+            await harness.Bus.Publish(first);
+            Assert.True(await harness.Published.Any<PropostaGerada>(x => x.Context.Message.CustomerId == first.CustomerId));
+            _time.Advance(TimeSpan.FromDays(400));
+            await harness.Bus.Publish(second);
+            Assert.True(await harness.Published.Any<PropostaGerada>(x => x.Context.Message.CustomerId == second.CustomerId));
+
+            // Assert
+            Assert.Equal(2, requests.Count);
+            Assert.Equal(requests[0], requests[1]);
+            Assert.Equal(new DateOnly(2026, 3, 10), requests[0].ReferenceDate);
+        }
+        finally
+        {
+            await harness.Stop();
+        }
+    }
 }

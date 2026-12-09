@@ -27,7 +27,8 @@ public class ClienteCadastradoConsumer(
         }
 
         var score = await scoreProvider.GetScoreAsync(
-            new ScoreRequest(message.Cpf, message.BirthDate, message.MonthlyIncome), ct);
+            new ScoreRequest(message.Cpf, message.BirthDate, message.MonthlyIncome,
+                DateOnly.FromDateTime(message.OccurredAt.UtcDateTime)), ct);
         var proposal = Proposal.Create(message.CustomerId, score, timeProvider);
 
         if (!await repository.AddAsync(proposal, ct))
